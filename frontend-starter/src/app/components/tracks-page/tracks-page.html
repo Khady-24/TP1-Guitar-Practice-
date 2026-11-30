@@ -16,6 +16,37 @@
       @if (fileError()) {
         <p class="error">{{ fileError() }}</p>
       }
+
+      <fieldset class="meta" [formGroup]="meta" [disabled]="uploading()">
+        <label>
+          Visibilité
+          <select formControlName="visibility">
+            <option value="private">🔒 Privée (moi uniquement)</option>
+            <option value="public">🌍 Publique (tout le monde)</option>
+          </select>
+        </label>
+        <label>
+          Style
+          <select formControlName="style">
+            <option value="">—</option>
+            @for (style of styles; track style) {
+              <option [value]="style">{{ style }}</option>
+            }
+            <option [value]="otherStyle">Autre…</option>
+          </select>
+        </label>
+        @if (styleChoice() === otherStyle) {
+          <label>
+            Précisez le style <small class="hint">facultatif</small>
+            <input formControlName="otherStyle" placeholder="Bossa nova, flamenco…" maxlength="40" />
+          </label>
+        }
+        <label>
+          Tags <small class="hint">mots-clés séparés par des virgules</small>
+          <input formControlName="tags" placeholder="échauffement, jam du mardi" />
+        </label>
+      </fieldset>
+
       <button type="button" (click)="upload()" [disabled]="!file || uploading()">
         {{ uploading() ? 'Envoi… ' + uploadProgress() + ' %' : 'Envoyer' }}
       </button>
@@ -50,6 +81,27 @@
               <b>{{ track.title }}</b>
               <small>{{ track.originalName }}</small>
               <small>{{ formatName(track.mimeType) }} · {{ formatSize(track.size) }} · {{ track.createdAt | date: 'dd/MM/yyyy' }}</small>
+              @if (track.style) {
+                <small>{{ track.style }}</small>
+              }
+              @if (track.tags.length) {
+                <span class="tags">
+                  @for (tag of track.tags; track tag) {
+                    <a class="tag" routerLink="/discover" [queryParams]="{ tag }" [title]="'Voir la famille #' + tag">#{{ tag }}</a>
+                  }
+                </span>
+              }
+              <button
+                type="button"
+                class="badge"
+                [class.public]="track.visibility === 'public'"
+                (click)="toggleVisibility(track)"
+                [disabled]="updatingId() === track.id"
+                [attr.aria-label]="(track.visibility === 'public' ? 'Rendre privée ' : 'Publier ') + track.title"
+                [title]="track.visibility === 'public' ? 'Cliquer pour rendre privée' : 'Cliquer pour publier'"
+              >
+                {{ track.visibility === 'public' ? '🌍 Publique' : '🔒 Privée' }}
+              </button>
             </div>
             <div class="track-actions">
               <button type="button" (click)="play(track)" [attr.aria-label]="'Lire ' + track.title">

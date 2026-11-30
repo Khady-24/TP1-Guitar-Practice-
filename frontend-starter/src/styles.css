@@ -98,7 +98,7 @@ main { max-width: 1050px; margin: 2rem auto; padding: 0 1rem; }
 .card form, label { display: grid; gap: 0.4rem; }
 label { margin: 0.8rem 0; font-weight: 600; color: var(--navy-700); }
 
-input {
+input, select, textarea {
   padding: 0.75rem 0.9rem;
   border: 1.5px solid var(--navy-200);
   border-radius: 12px;
@@ -107,7 +107,7 @@ input {
   background: var(--navy-100);
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
-input:focus {
+input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--amber);
   background: white;
@@ -158,6 +158,41 @@ audio { width: 100%; border-radius: 999px; }
 }
 .error { color: var(--error-ink); background: var(--error-bg); }
 .success { color: var(--success-ink); background: var(--success-bg); }
+
+/* Visibility badge (🔒 / 🌍) and tags, shared by the library and discover pages. */
+button.badge, .badge {
+  padding: 0.2rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--navy-700);
+  background: white;
+  border: 1.5px solid var(--navy-200);
+  border-radius: 999px;
+}
+button.badge.public, .badge.public {
+  color: var(--success-ink);
+  background: var(--success-bg);
+  border-color: #bfe3cf;
+}
+.tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.2rem; }
+.tag {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--navy-600);
+  background: white;
+  border-radius: 999px;
+}
+/* Clickable tags: a link in the library, a button in Discover. */
+a.tag:hover { text-decoration: none; background: var(--navy-200); }
+button.tag {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--navy-600);
+  background: white;
+  border: 0;
+}
+button.tag:hover:not(:disabled) { background: var(--navy-200); transform: none; }
 
 @media (max-width: 720px) {
   header, .grid { display: block; }

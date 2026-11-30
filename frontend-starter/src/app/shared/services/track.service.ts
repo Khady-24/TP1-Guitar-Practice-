@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpEvent } from '@angular/common/http';
 import { Page } from '../models/page.model';
-import { Track } from '../models/track.model';
+import { Track, TrackMeta, TrackSearch } from '../models/track.model';
 
 /** Encapsulates all HTTP operations for backing tracks. */
 @Injectable({ providedIn: 'root' })
@@ -14,15 +14,41 @@ export class TrackService {
     });
   }
 
+  /** Latest public tracks from every user. */
+  recent(limit = 8) {
+    return this.http.get<Track[]>('/api/tracks/recent', { params: { limit } });
+  }
+
+  /** Searches accessible tracks; empty criteria are not sent. */
+  search(criteria: TrackSearch) {
+    const params: Record<string, string | number> = {};
+    for (const [name, value] of Object.entries(criteria)) {
+      if (value !== undefined && value !== null && String(value).trim() !== '') {
+        params[name] = typeof value === 'string' ? value.trim() : value;
+      }
+    }
+    return this.http.get<Page<Track>>('/api/tracks/search', { params });
+  }
+
   /** Uploads a track and reports progress events (used to show a percentage). */
-  upload(file: File, title: string) {
+  upload(file: File, title: string, meta: Partial<TrackMeta> = {}) {
     const body = new FormData();
     body.append('audio', file);
     body.append('title', title);
+    if (meta.visibility) body.append('visibility', meta.visibility);
+    if (meta.style) body.append('style', meta.style);
+    // Multipart only carries strings: tags travel as "blues, shuffle".
+    if (meta.tags?.length) body.append('tags', meta.tags.join(','));
+    if (meta.description) body.append('description', meta.description);
     return this.http.post<Track>('/api/tracks', body, {
       reportProgress: true,
       observe: 'events',
     });
+  }
+
+  /** Partially updates the title, visibility or metadata of one of my tracks. */
+  update(id: string, changes: Partial<TrackMeta & { title: string }>) {
+    return this.http.patch<Track>(`/api/tracks/${id}`, changes);
   }
 
   audio(id: string) {

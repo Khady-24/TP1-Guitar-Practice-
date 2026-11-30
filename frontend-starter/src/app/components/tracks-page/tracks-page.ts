@@ -1,16 +1,19 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { Component, OnDestroy, inject, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Track } from '../../shared/models/track.model';
+import { RouterLink } from '@angular/router';
+import { MUSIC_STYLES, OTHER_STYLE, parseTags, resolveStyle } from '../../shared/music';
+import { Track, Visibility } from '../../shared/models/track.model';
 import { TrackService } from '../../shared/services/track.service';
 
 const ACCEPTED_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a'];
 const MAX_SIZE_BYTES = 25 * 1024 * 1024;
 
 @Component({
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, RouterLink],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })
@@ -25,6 +28,17 @@ export class TracksPageComponent implements OnDestroy {
   readonly listError = signal('');
 
   readonly title = new FormControl('', { nonNullable: true });
+  /** Optional musical metadata sent along with the file. */
+  readonly meta = new FormGroup({
+    visibility: new FormControl<Visibility>('private', { nonNullable: true }),
+    style: new FormControl('', { nonNullable: true }),
+    /** Free text shown only when "Autre" is selected. */
+    otherStyle: new FormControl('', { nonNullable: true }),
+    tags: new FormControl('', { nonNullable: true }),
+  });
+  readonly styles = MUSIC_STYLES;
+  readonly otherStyle = OTHER_STYLE;
+  readonly styleChoice = toSignal(this.meta.controls.style.valueChanges, { initialValue: '' });
   file?: File;
   readonly fileError = signal('');
   readonly uploading = signal(false);
@@ -36,6 +50,7 @@ export class TracksPageComponent implements OnDestroy {
   readonly playingTrackId = signal<string | null>(null);
   readonly audioError = signal('');
   readonly deletingId = signal<string | null>(null);
+  readonly updatingId = signal<string | null>(null);
 
   constructor() {
     this.load();
@@ -97,25 +112,64 @@ export class TracksPageComponent implements OnDestroy {
     this.uploadError.set('');
     this.uploadSuccess.set('');
 
-    this.service.upload(this.file, this.title.value || this.file.name).subscribe({
-      next: (event) => {
-        if (event.type === HttpEventType.UploadProgress && event.total) {
-          this.uploadProgress.set(Math.round((100 * event.loaded) / event.total));
-        } else if (event.type === HttpEventType.Response && event.body) {
-          const track = event.body;
-          console.debug('[TracksPage] Piste envoyée', track.id);
+    const { tags, style, otherStyle, ...meta } = this.meta.getRawValue();
+    this.service
+      .upload(this.file, this.title.value || this.file.name, {
+        ...meta,
+        style: resolveStyle(style, otherStyle),
+        tags: parseTags(tags),
+      })
+      .subscribe({
+        next: (event) => {
+          if (event.type === HttpEventType.UploadProgress && event.total) {
+            this.uploadProgress.set(Math.round((100 * event.loaded) / event.total));
+          } else if (event.type === HttpEventType.Response && event.body) {
+            const track = event.body;
+            console.debug('[TracksPage] Piste envoyée', track.id);
+            this.uploading.set(false);
+            this.uploadSuccess.set(`« ${track.title} » a été ajoutée à votre bibliothèque.`);
+            this.title.setValue('');
+            this.meta.reset();
+            this.file = undefined;
+            this.page.set(1);
+            this.load();
+          }
+        },
+        error: (error: HttpErrorResponse) => {
+          console.error('[TracksPage] Envoi impossible', error);
           this.uploading.set(false);
-          this.uploadSuccess.set(`« ${track.title} » a été ajoutée à votre bibliothèque.`);
-          this.title.setValue('');
-          this.file = undefined;
-          this.page.set(1);
-          this.load();
-        }
+          this.uploadError.set(error.error?.message ?? "Échec de l'envoi du fichier.");
+        },
+      });
+  }
+
+  /** Switches a track between private and public, then updates it in place. */
+  toggleVisibility(track: Track): void {
+    if (this.updatingId()) return;
+    const visibility: Visibility = track.visibility === 'public' ? 'private' : 'public';
+
+    this.updatingId.set(track.id);
+    this.service.update(track.id, { visibility }).subscribe({
+      next: (updated) => {
+        console.debug('[TracksPage] Visibilité modifiée', updated.id, updated.visibility);
+        this.updatingId.set(null);
+        this.tracks.update((tracks) => tracks.map((t) => (t.id === updated.id ? updated : t)));
+        this.snackBar.open(
+          updated.visibility === 'public'
+            ? `« ${updated.title} » est maintenant publique.`
+            : `« ${updated.title} » est maintenant privée.`,
+          'OK',
+          { duration: 4000 },
+        );
       },
       error: (error: HttpErrorResponse) => {
-        console.error('[TracksPage] Envoi impossible', error);
-        this.uploading.set(false);
-        this.uploadError.set(error.error?.message ?? "Échec de l'envoi du fichier.");
+        console.error('[TracksPage] Modification impossible', error);
+        this.updatingId.set(null);
+        this.snackBar.open(
+          error.error?.message ?? 'Impossible de modifier cette piste.',
+          'OK',
+          { duration: 4000 },
+        );
       },
     });
   }

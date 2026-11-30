@@ -36,6 +36,19 @@
   place-items: center;
 }
 
+.track-card button.badge {
+  width: auto;
+  height: auto;
+  padding: 0.2rem 0.7rem;
+  display: inline-block;
+  justify-self: start;
+  align-self: flex-start;
+  margin-top: 0.3rem;
+}
+
+.meta { border: 0; padding: 0; margin: 0; }
+.hint { font-weight: 400; color: var(--muted); }
+
 .track-card button.danger {
   background: white;
   color: #9c3b3b;

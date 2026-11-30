@@ -4,8 +4,9 @@
     <small>Le cloud qui manque à votre ampli</small>
   </div>
   <nav aria-label="Navigation principale">
-    <a routerLink="/tracks" routerLinkActive="active">Backing tracks</a>
+    <a routerLink="/tracks" routerLinkActive="active">Ma bibliothèque</a>
     @if (auth.token()) {
+      <a routerLink="/discover" routerLinkActive="active">Découvrir</a>
       <a routerLink="/profile" routerLinkActive="active">Profil</a>
       <button type="button" (click)="logout()">Déconnexion</button>
     } @else {

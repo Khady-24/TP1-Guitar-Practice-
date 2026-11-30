@@ -1,4 +1,4 @@
-# Contrat HTTP - TP1
+# Contrat HTTP - TP1 → TP4
 
 Base : `/api`. Sauf inscription et connexion, envoyer `Authorization: Bearer <token>`.
 
@@ -11,11 +11,97 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | POST | `/auth/login` | `{email,password}` | `200 {token,user}` |
 | GET | `/users/me` | JWT | `200 User` |
 | PUT | `/users/me` | `{name}` + JWT | `200 User` |
-| GET | `/tracks?page=1&limit=5` | JWT | `Page<Track>` |
-| POST | `/tracks` | multipart : `audio`, `title` | `201 Track` |
+| GET | `/tracks?page=1&limit=5` | JWT | `Page<Track>` (mes pistes) |
+| GET | `/tracks/recent?limit=8` | JWT | `200 Track[]` (TP4) |
+| GET | `/tracks/search?q=&style=&tag=&page=1&limit=5` | JWT | `Page<Track>` (TP4) |
+| POST | `/tracks` | multipart : `audio`, `title` + métadonnées facultatives | `201 Track` |
+| PATCH | `/tracks/:id` | JSON partiel + JWT | `200 Track` (TP4) |
 | GET | `/tracks/:id/audio` | JWT | flux audio |
 | DELETE | `/tracks/:id` | JWT | `204` (bonus) |
 
-`Page<Track>` contient `items`, `page`, `limit`, `total` et `pages`. Formats acceptés : MP3, WAV, OGG et M4A, 25 Mo maximum.
+`Page<Track>` contient `items`, `page`, `limit` (1 à 20), `total` et `pages`. Formats acceptés : MP3, WAV, OGG et M4A, 25 Mo maximum.
 
 Erreurs courantes : `400` validation, `401` authentification, `404` ressource, `409` email déjà utilisé.
+
+## Objet `Track`
+
+```json
+{
+  "id": "6ae829c4b7134b6ec8e0ebc6",
+  "ownerId": "6ab00a0fb3c48d90f3c625ee",
+  "owner": { "id": "6ab00a0fb3c48d90f3c625ee", "name": "Alice" },
+  "title": "Blues in A",
+  "originalName": "blues.mp3",
+  "mimeType": "audio/mpeg",
+  "size": 97009,
+  "visibility": "private",
+  "style": "Blues",
+  "tags": ["échauffement", "jam du mardi"],
+  "description": "",
+  "createdAt": "2026-11-30T21:00:00.000Z"
+}
+```
+
+- `owner` n'est présent que dans `/tracks/recent` et `/tracks/search` (listes qui mélangent plusieurs utilisateurs). L'email du propriétaire n'est jamais exposé.
+- Les pistes créées avant le TP4 n'ont pas de visibilité enregistrée : elles sont considérées comme `private`.
+
+## Métadonnées d'une piste (TP4)
+
+| Champ | Type | Règle |
+|---|---|---|
+| `visibility` | `"private"` \| `"public"` | `private` par défaut |
+| `style` | texte | 40 caractères max. Le frontend propose une liste fixe + « Autre » (texte libre précisé par l'utilisateur, ou `Autre` s'il ne précise rien) |
+| `tags` | liste de textes | mots-clés libres choisis par le propriétaire pour regrouper ses pistes en « familles ». 10 max, 30 caractères chacun, mis en minuscules, doublons retirés. En multipart : chaîne séparée par des virgules (`"échauffement, jam du mardi"`) |
+| `description` | texte | 500 caractères max |
+
+Tout autre champ envoyé (`ownerId`, `storedName`, `size`…) est ignoré.
+
+## Règle d'accès (TP4)
+
+Une piste est **lisible** (audio, recherche) par son propriétaire, et par tout utilisateur connecté si elle est `public`. Seul le propriétaire peut la **modifier** ou la **supprimer**. Une piste inaccessible répond `404` (et non `403`) pour ne pas révéler son existence.
+
+## Détail des routes ajoutées ou modifiées au TP4
+
+### `GET /tracks/recent`
+
+- Auth : JWT.
+- Paramètre : `limit` (1 à 20, défaut 8).
+- `200` : tableau des dernières pistes **publiques** de tous les utilisateurs, de la plus récente à la plus ancienne, avec `owner`.
+- Erreur : `401`.
+
+### `GET /tracks/search`
+
+- Auth : JWT.
+- Paramètres (tous facultatifs) :
+  - `q` : fragment de texte (100 caractères max), insensible à la casse, cherché dans `title`, `originalName`, `style`, `tags` et `description`. Les caractères spéciaux sont cherchés littéralement.
+  - `style` : égalité exacte, insensible à la casse. La valeur spéciale `Autre` regroupe toutes les pistes dont le style est renseigné mais absent de la liste prédéfinie (Blues, Rock, Jazz, Funk, Metal, Pop, Reggae, Country, Latin, Soul — voir `backend/src/utils/styles.js`).
+  - `tag` : tag exact (insensible à la casse) ; renvoie toute la « famille » de ce tag.
+  - `page`, `limit` : pagination.
+- Périmètre : mes pistes (y compris privées) + pistes publiques des autres.
+- `200` : `Page<Track>` avec `owner`, du plus récent au plus ancien. Sans critère, renvoie toutes les pistes accessibles.
+- Erreur : `401`.
+
+### `POST /tracks`
+
+- Auth : JWT. Corps `multipart/form-data` : `audio` (fichier, obligatoire), `title`, puis les métadonnées facultatives ci-dessus.
+- `201` : `Track`.
+- Erreurs : `400` fichier absent, format refusé, fichier trop lourd ou métadonnée invalide (le fichier reçu est alors supprimé du disque) ; `401`.
+
+### `PATCH /tracks/:id`
+
+- Auth : JWT, propriétaire uniquement.
+- Corps JSON partiel : `title` et/ou n'importe quelle métadonnée, par exemple `{ "visibility": "public" }`.
+- `200` : `Track` mis à jour.
+- Erreurs : `400` valeur invalide ; `401` ; `404` piste inconnue, identifiant mal formé ou piste d'un autre utilisateur.
+
+### `GET /tracks/:id/audio`
+
+- Auth : JWT, règle d'accès ci-dessus (avant le TP4 : propriétaire uniquement).
+- `200` : flux audio avec le `Content-Type` de la piste.
+- Erreurs : `401` ; `404 { "message": "Piste inconnue" }` si la piste n'existe pas ou n'est pas accessible ; `404 { "message": "Fichier audio absent du serveur" }` si la métadonnée existe mais que le fichier a disparu du disque.
+
+### `DELETE /tracks/:id`
+
+- Auth : JWT, propriétaire uniquement.
+- `204` : métadonnée et fichier supprimés. Si le fichier avait déjà disparu du disque, la métadonnée est quand même supprimée et la réponse reste `204`.
+- Erreurs : `401` ; `404` ; `500` si le fichier existe mais n'a pas pu être supprimé.

@@ -14,5 +14,13 @@
         "jsonwebtoken": "^9.0.2",
         "mongoose": "^9.0.0",
         "multer": "^2.0.2"
+    },
+    "devDependencies": {
+        "mongodb-memory-server": "^11.4.0"
+    },
+    "config": {
+        "mongodbMemoryServer": {
+            "version": "7.0.14"
+        }
     }
 }

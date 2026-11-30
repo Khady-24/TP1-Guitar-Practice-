@@ -1,0 +1,109 @@
+<section>
+  <div class="hero">
+    <p class="eyebrow">DÉCOUVRIR</p>
+    <h1>La communauté</h1>
+    <p>Les dernières backing tracks partagées et un moteur de recherche par titre, style ou tag.</p>
+  </div>
+
+  <div class="grid">
+    <article class="card">
+      <div class="row">
+        <h2>Récemment ajoutés</h2>
+        <button type="button" (click)="loadRecent()" aria-label="Actualiser les nouveautés">↻</button>
+      </div>
+      @if (recentError()) {
+        <p class="error">{{ recentError() }}</p>
+      }
+      <ul class="recent">
+        @for (track of recent(); track track.id) {
+          <li [class.playing]="playingTrackId() === track.id">
+            <div class="track-info">
+              <b>{{ track.title }}</b>
+              <small>par {{ track.owner?.name }} · {{ track.createdAt | date: 'dd/MM/yyyy' }}</small>
+              @if (track.style) {
+                <small>{{ track.style }}</small>
+              }
+            </div>
+            <button type="button" class="icon" (click)="play(track)" [attr.aria-label]="'Lire ' + track.title">
+              {{ playingTrackId() === track.id ? '🎵' : '▶' }}
+            </button>
+          </li>
+        } @empty {
+          <p>Aucune piste publique pour le moment.</p>
+        }
+      </ul>
+    </article>
+
+    <article class="card">
+      <h2>Rechercher</h2>
+      <form class="search" [formGroup]="criteria" (ngSubmit)="search()">
+        <input formControlName="q" type="search" placeholder="Titre, tag, description…" aria-label="Texte recherché" />
+        <select formControlName="style" aria-label="Style">
+          <option value="">Tous les styles</option>
+          @for (style of styles; track style) {
+            <option [value]="style">{{ style }}</option>
+          }
+          <option [value]="otherStyle">Autres styles</option>
+        </select>
+        <button type="submit" [disabled]="searching()">Rechercher</button>
+        <button type="button" (click)="clear()">Effacer</button>
+      </form>
+
+      @if (activeTag()) {
+        <p class="active-tag">
+          Famille <span class="tag">#{{ activeTag() }}</span>
+          <button type="button" class="icon small" (click)="clearTag()" aria-label="Retirer le filtre de tag">✕</button>
+        </p>
+      }
+
+      @if (searchError()) {
+        <p class="error">{{ searchError() }}</p>
+      }
+      <p class="count">
+        {{ searching() ? 'Recherche…' : total() + ' piste(s) trouvée(s)' }}
+      </p>
+
+      <div class="results">
+        @for (track of results(); track track.id) {
+          <article class="result" [class.playing]="playingTrackId() === track.id">
+            <div class="track-info">
+              <b>{{ track.title }}</b>
+              <small>par {{ track.owner?.name }} · {{ track.createdAt | date: 'dd/MM/yyyy' }}</small>
+              @if (track.style) {
+                <small>{{ track.style }}</small>
+              }
+              @if (track.tags.length) {
+                <span class="tags">
+                  @for (tag of track.tags; track tag) {
+                    <button type="button" class="tag" (click)="filterByTag(tag)" [title]="'Voir la famille #' + tag">#{{ tag }}</button>
+                  }
+                </span>
+              }
+              <span class="badge" [class.public]="track.visibility === 'public'">
+                {{ track.visibility === 'public' ? '🌍 Publique' : '🔒 Privée (la vôtre)' }}
+              </span>
+            </div>
+            <button type="button" class="icon" (click)="play(track)" [attr.aria-label]="'Lire ' + track.title">
+              {{ playingTrackId() === track.id ? '🎵' : '▶' }}
+            </button>
+          </article>
+        }
+      </div>
+
+      @if (pages() > 1) {
+        <div class="pager">
+          <button type="button" (click)="search(page() - 1)" [disabled]="page() === 1">Préc.</button>
+          <span>Page {{ page() }} / {{ pages() }}</span>
+          <button type="button" (click)="search(page() + 1)" [disabled]="page() === pages()">Suiv.</button>
+        </div>
+      }
+
+      @if (audioError()) {
+        <p class="error">{{ audioError() }}</p>
+      }
+      @if (audioUrl()) {
+        <audio [src]="audioUrl()" controls autoplay></audio>
+      }
+    </article>
+  </div>
+</section>
