@@ -94,4 +94,39 @@ describe('TrackService', () => {
 
     req.flush({});
   });
+
+  it('sharedWithMe() reads the shared tracks page', () => {
+    service.sharedWithMe(2, 6).subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === '/api/tracks/shared-with-me');
+    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('limit')).toBe('6');
+    req.flush({ items: [], page: 2, limit: 6, total: 0, pages: 1 });
+  });
+
+  it('setShares() replaces the list of friends with a PUT', () => {
+    service.setShares('t1', ['u1', 'u2']).subscribe();
+
+    const req = httpMock.expectOne('/api/tracks/t1/shares');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ userIds: ['u1', 'u2'] });
+    req.flush({});
+  });
+
+  it('unshare() stops sharing with one friend', () => {
+    service.unshare('t1', 'u2').subscribe();
+
+    const req = httpMock.expectOne('/api/tracks/t1/shares/u2');
+    expect(req.request.method).toBe('DELETE');
+    req.flush({});
+  });
+
+  it('download() asks the audio route for an attachment, as a blob', () => {
+    service.download('t1').subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === '/api/tracks/t1/audio');
+    expect(req.request.params.get('download')).toBe('1');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['a']));
+  });
 });

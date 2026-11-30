@@ -5,8 +5,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
+import { saveBlob } from '../../shared/download';
 import { MUSIC_STYLES, OTHER_STYLE, parseTags, resolveStyle } from '../../shared/music';
+import { PublicUser } from '../../shared/models/friend.model';
 import { Track, Visibility } from '../../shared/models/track.model';
+import { FriendService } from '../../shared/services/friend.service';
 import { TrackService } from '../../shared/services/track.service';
 
 const ACCEPTED_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a'];
@@ -20,6 +23,7 @@ const MAX_SIZE_BYTES = 25 * 1024 * 1024;
 export class TracksPageComponent implements OnDestroy {
   private readonly service = inject(TrackService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly friendService = inject(FriendService);
 
   readonly tracks = signal<Track[]>([]);
   readonly page = signal(1);
@@ -51,6 +55,12 @@ export class TracksPageComponent implements OnDestroy {
   readonly audioError = signal('');
   readonly deletingId = signal<string | null>(null);
   readonly updatingId = signal<string | null>(null);
+
+  /** Track whose share panel is open, my friends, and the ones ticked in the panel. */
+  readonly sharingTrack = signal<Track | null>(null);
+  readonly friends = signal<PublicUser[]>([]);
+  readonly selectedFriendIds = signal<string[]>([]);
+  readonly savingShares = signal(false);
 
   constructor() {
     this.load();
@@ -153,7 +163,7 @@ export class TracksPageComponent implements OnDestroy {
       next: (updated) => {
         console.debug('[TracksPage] Visibilité modifiée', updated.id, updated.visibility);
         this.updatingId.set(null);
-        this.tracks.update((tracks) => tracks.map((t) => (t.id === updated.id ? updated : t)));
+        this.replaceTrack(updated);
         this.snackBar.open(
           updated.visibility === 'public'
             ? `« ${updated.title} » est maintenant publique.`
@@ -172,6 +182,90 @@ export class TracksPageComponent implements OnDestroy {
         );
       },
     });
+  }
+
+  /** Opens the share panel, ticking the friends who already receive the track. */
+  openShare(track: Track): void {
+    this.sharingTrack.set(track);
+    this.selectedFriendIds.set((track.sharedWith ?? []).map((user) => user.id));
+    this.friendService.lists().subscribe({
+      next: (lists) => this.friends.set(lists.friends.map((friend) => friend.user)),
+      error: (error: HttpErrorResponse) => {
+        console.error('[TracksPage] Amis indisponibles', error);
+        this.snackBar.open('Impossible de charger vos amis.', 'OK', { duration: 4000 });
+      },
+    });
+  }
+
+  closeShare(): void {
+    this.sharingTrack.set(null);
+  }
+
+  toggleFriend(userId: string): void {
+    this.selectedFriendIds.update((ids) =>
+      ids.includes(userId) ? ids.filter((id) => id !== userId) : [...ids, userId],
+    );
+  }
+
+  /** Saves the ticked friends; unticking a friend stops sharing with them. */
+  saveShares(): void {
+    const track = this.sharingTrack();
+    if (!track || this.savingShares()) return;
+
+    this.savingShares.set(true);
+    this.service.setShares(track.id, this.selectedFriendIds()).subscribe({
+      next: (updated) => {
+        console.debug('[TracksPage] Partages enregistrés', updated.id, updated.sharedWith?.length);
+        this.savingShares.set(false);
+        this.replaceTrack(updated);
+        this.sharingTrack.set(null);
+        const count = updated.sharedWith?.length ?? 0;
+        this.snackBar.open(
+          count ? `« ${updated.title} » est partagée avec ${count} ami(s).` : `« ${updated.title} » n'est plus partagée.`,
+          'OK',
+          { duration: 4000 },
+        );
+      },
+      error: (error: HttpErrorResponse) => {
+        console.error('[TracksPage] Partage impossible', error);
+        this.savingShares.set(false);
+        this.snackBar.open(error.error?.message ?? 'Impossible de partager cette piste.', 'OK', {
+          duration: 4000,
+        });
+      },
+    });
+  }
+
+  /** Stops sharing a track with one friend straight from the card. */
+  stopShare(track: Track, user: { id: string; name: string }): void {
+    this.service.unshare(track.id, user.id).subscribe({
+      next: (updated) => {
+        console.debug('[TracksPage] Partage stoppé', updated.id, user.id);
+        this.replaceTrack(updated);
+        this.snackBar.open(`Partage avec ${user.name} stoppé.`, 'OK', { duration: 4000 });
+      },
+      error: (error: HttpErrorResponse) => {
+        console.error('[TracksPage] Arrêt du partage impossible', error);
+        this.snackBar.open(error.error?.message ?? 'Impossible de stopper ce partage.', 'OK', {
+          duration: 4000,
+        });
+        this.load();
+      },
+    });
+  }
+
+  download(track: Track): void {
+    this.service.download(track.id).subscribe({
+      next: (blob) => saveBlob(blob, track.originalName),
+      error: (error: HttpErrorResponse) => {
+        console.error('[TracksPage] Téléchargement impossible', error);
+        this.snackBar.open('Impossible de télécharger ce morceau.', 'OK', { duration: 4000 });
+      },
+    });
+  }
+
+  private replaceTrack(updated: Track): void {
+    this.tracks.update((tracks) => tracks.map((t) => (t.id === updated.id ? updated : t)));
   }
 
   play(track: Track): void {

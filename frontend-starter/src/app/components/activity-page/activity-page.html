@@ -1,0 +1,65 @@
+<section>
+  <div class="hero">
+    <p class="eyebrow">ACTIVITÉ</p>
+    <h1>Quoi de neuf chez mes amis ?</h1>
+    <p>Les pistes que vos amis viennent de publier ou de partager avec vous.</p>
+  </div>
+
+  <article class="card">
+    <div class="row">
+      <h2>Fil d'activité</h2>
+      <button type="button" (click)="load()">Actualiser</button>
+    </div>
+
+    @if (error()) {
+      <p class="error">{{ error() }}</p>
+    }
+    @if (loading()) {
+      <p>Chargement…</p>
+    }
+
+    <ol class="feed">
+      @for (event of events(); track event.id) {
+        <li [class.playing]="player.playingId() === event.track.id">
+          <span class="avatar" aria-hidden="true">{{ event.actor.name.charAt(0).toUpperCase() }}</span>
+          <div class="what">
+            <p>
+              <b>{{ event.actor.name }}</b>
+              @if (event.type === 'shared') {
+                a partagé <b>« {{ event.track.title }} »</b> avec vous
+              } @else {
+                a publié <b>« {{ event.track.title }} »</b>
+              }
+            </p>
+            <small>
+              {{ event.createdAt | date: "dd/MM/yyyy 'à' HH:mm" }}
+              @if (event.track.style) {
+                · {{ event.track.style }}
+              }
+            </small>
+          </div>
+          <span class="kind" [class.shared]="event.type === 'shared'">
+            {{ event.type === 'shared' ? '🤝 Partage' : '🌍 Publication' }}
+          </span>
+          <button type="button" class="icon" (click)="player.play(event.track)" [attr.aria-label]="'Lire ' + event.track.title">
+            {{ player.playingId() === event.track.id ? '🎵' : '▶' }}
+          </button>
+        </li>
+      } @empty {
+        @if (!loading()) {
+          <p class="empty">
+            Rien de neuf pour l'instant. L'activité de vos amis apparaîtra ici.
+            <a routerLink="/friends">Trouver des musiciens</a>
+          </p>
+        }
+      }
+    </ol>
+
+    @if (player.error()) {
+      <p class="error">{{ player.error() }}</p>
+    }
+    @if (player.url()) {
+      <audio [src]="player.url()" controls autoplay></audio>
+    }
+  </article>
+</section>

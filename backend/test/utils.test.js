@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { accessFilter, canAccess, isOwner } from "../src/utils/access.js";
+import { accessFilter, canAccess, isOwner, isSharedWith } from "../src/utils/access.js";
 import {
   escapeRegex,
   parseTags,
@@ -41,10 +41,36 @@ test("isOwner fonctionne aussi avec un ownerId peuplé", () => {
   assert.equal(isOwner(track, String(bob)), false);
 });
 
-test("accessFilter combine propriétaire et pistes publiques", () => {
+test("canAccess : un ami lit une piste privée partagée avec lui, pas les autres", () => {
+  const carol = new mongoose.Types.ObjectId();
+  const track = { ownerId: alice, visibility: "private", sharedWith: [bob] };
+  assert.equal(canAccess(track, String(bob)), true);
+  assert.equal(canAccess(track, String(carol)), false);
+});
+
+test("isSharedWith fonctionne avec des destinataires peuplés ou non", () => {
+  assert.equal(isSharedWith({ sharedWith: [{ _id: bob, name: "Bob" }] }, String(bob)), true);
+  assert.equal(isSharedWith({ sharedWith: [bob] }, String(alice)), false);
+  assert.equal(isSharedWith({}, String(bob)), false);
+});
+
+test("accessFilter combine propriétaire, pistes publiques et partages", () => {
   assert.deepEqual(accessFilter("u1"), {
-    $or: [{ ownerId: "u1" }, { visibility: "public" }],
+    $or: [{ ownerId: "u1" }, { visibility: "public" }, { sharedWith: "u1" }],
   });
+});
+
+test("toPublicTrack n'expose sharedWith qu'avec withShares", () => {
+  const track = {
+    _id: new mongoose.Types.ObjectId(),
+    ownerId: alice,
+    title: "T",
+    sharedWith: [{ _id: bob, name: "Bob" }],
+  };
+  assert.equal(toPublicTrack(track).sharedWith, undefined);
+  assert.deepEqual(toPublicTrack(track, { withShares: true }).sharedWith, [
+    { id: String(bob), name: "Bob" },
+  ]);
 });
 
 test("parseTags : chaîne séparée par des virgules, minuscules, sans doublons ni vides", () => {

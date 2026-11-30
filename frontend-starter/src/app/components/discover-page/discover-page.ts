@@ -4,7 +4,9 @@ import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { saveBlob } from '../../shared/download';
 import { MUSIC_STYLES, OTHER_STYLE } from '../../shared/music';
+import { AuthService } from '../../shared/services/auth.service';
 import { Track } from '../../shared/models/track.model';
 import { TrackService } from '../../shared/services/track.service';
 
@@ -24,6 +26,8 @@ export class DiscoverPageComponent implements OnDestroy {
   private readonly service = inject(TrackService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  /** Used to tell my private tracks apart from private tracks shared with me. */
+  readonly me = inject(AuthService).userId;
 
   readonly recent = signal<Track[]>([]);
   readonly recentError = signal('');
@@ -107,6 +111,17 @@ export class DiscoverPageComponent implements OnDestroy {
     this.criteria.reset();
     if (this.activeTag()) this.clearTag();
     else this.search();
+  }
+
+  download(track: Track): void {
+    this.audioError.set('');
+    this.service.download(track.id).subscribe({
+      next: (blob) => saveBlob(blob, track.originalName),
+      error: (error: HttpErrorResponse) => {
+        console.error('[DiscoverPage] Téléchargement impossible', error);
+        this.audioError.set('Impossible de télécharger ce morceau.');
+      },
+    });
   }
 
   play(track: Track): void {

@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import { Friendship, pairKey } from "../models/Friendship.js";
 import { User } from "../models/User.js";
+import { Track } from "../models/Track.js";
 import { auth } from "../middleware/auth.js";
 import { toPublicFriendship } from "../utils/friends.js";
 
@@ -147,7 +148,10 @@ friendsRouter.delete("/requests/:id", async (req, res, next) => {
   }
 });
 
-/** Retire un ami. L'amitié est supprimée pour les deux personnes. */
+/**
+ * Retire un ami. L'amitié est supprimée pour les deux personnes, et tous les
+ * partages entre elles sont stoppés : on ne partage qu'avec ses amis.
+ */
 friendsRouter.delete("/:userId", async (req, res, next) => {
   try {
     const me = req.auth.sub;
@@ -163,7 +167,14 @@ friendsRouter.delete("/:userId", async (req, res, next) => {
       return res.status(404).json({ message: "Ami inconnu" });
     }
 
-    console.log(`[friends] Amitié supprimée : ${me} ✕ ${req.params.userId}`);
+    const other = req.params.userId;
+    const [mine, theirs] = await Promise.all([
+      Track.updateMany({ ownerId: me, sharedWith: other }, { $pull: { sharedWith: other } }),
+      Track.updateMany({ ownerId: other, sharedWith: me }, { $pull: { sharedWith: me } }),
+    ]);
+    console.log(
+      `[friends] Amitié supprimée : ${me} ✕ ${other} (${mine.modifiedCount + theirs.modifiedCount} partage(s) stoppé(s))`,
+    );
     res.status(204).end();
   } catch (error) {
     console.error("[friends] Erreur de suppression d'ami", error);

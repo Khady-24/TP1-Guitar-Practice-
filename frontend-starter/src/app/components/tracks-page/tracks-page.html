@@ -74,6 +74,35 @@
         <p>Chargement…</p>
       }
 
+      @if (sharingTrack(); as sharing) {
+        <section class="share-panel" aria-label="Partager avec des amis">
+          <div class="row">
+            <b>🤝 Partager « {{ sharing.title }} »</b>
+            <button type="button" class="close" (click)="closeShare()" aria-label="Fermer le partage">✕</button>
+          </div>
+          <p class="hint">Cochez les amis qui pourront écouter cette piste, même si elle est privée. Décocher stoppe le partage.</p>
+          <ul class="friend-choices">
+            @for (friend of friends(); track friend.id) {
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="selectedFriendIds().includes(friend.id)"
+                    (change)="toggleFriend(friend.id)"
+                  />
+                  {{ friend.name }}
+                </label>
+              </li>
+            } @empty {
+              <p class="hint">Vous n'avez pas encore d'amis. <a routerLink="/friends">Trouver des musiciens</a></p>
+            }
+          </ul>
+          <button type="button" class="save" (click)="saveShares()" [disabled]="savingShares()">
+            {{ savingShares() ? 'Enregistrement…' : 'Enregistrer le partage' }}
+          </button>
+        </section>
+      }
+
       <div class="track-grid">
         @for (track of tracks(); track track.id) {
           <article class="track-card" [class.playing]="playingTrackId() === track.id">
@@ -102,11 +131,29 @@
               >
                 {{ track.visibility === 'public' ? '🌍 Publique' : '🔒 Privée' }}
               </button>
+              @if (track.sharedWith?.length) {
+                <span class="shared-with">
+                  🤝 Partagée avec
+                  @for (user of track.sharedWith; track user.id) {
+                    <span class="share-chip">
+                      {{ user.name }}
+                      <button
+                        type="button"
+                        (click)="stopShare(track, user)"
+                        [attr.aria-label]="'Stopper le partage avec ' + user.name"
+                        title="Stopper le partage"
+                      >✕</button>
+                    </span>
+                  }
+                </span>
+              }
             </div>
             <div class="track-actions">
               <button type="button" (click)="play(track)" [attr.aria-label]="'Lire ' + track.title">
                 {{ playingTrackId() === track.id ? '🎵' : '▶' }}
               </button>
+              <button type="button" (click)="openShare(track)" [attr.aria-label]="'Partager ' + track.title" title="Partager avec des amis">🤝</button>
+              <button type="button" (click)="download(track)" [attr.aria-label]="'Télécharger ' + track.title" title="Télécharger">⬇</button>
               <button
                 type="button"
                 class="danger"

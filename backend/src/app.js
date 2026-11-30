@@ -6,11 +6,12 @@ import { authRouter } from "./routes/auth.js";
 import { usersRouter } from "./routes/users.js";
 import { tracksRouter } from "./routes/tracks.js";
 import { friendsRouter } from "./routes/friends.js";
+import { activityRouter } from "./routes/activity.js";
 
 /*
  * Organisation du backend :
  * - middleware/ : authentification JWT (auth.js) et réception des fichiers (upload.js) ;
- * - routes/     : un routeur Express par ressource (auth, users, tracks, friends) ;
+ * - routes/     : un routeur Express par ressource (auth, users, tracks, friends, activity) ;
  * - utils/      : fonctions pures testables (règle d'accès, normalisation des champs) ;
  * - models/     : schémas Mongoose.
  */
@@ -56,6 +57,7 @@ export function createApp() {
   app.use("/api/users", usersRouter);
   app.use("/api/tracks", tracksRouter);
   app.use("/api/friends", friendsRouter);
+  app.use("/api/activity", activityRouter);
 
   /** Gestionnaire central des erreurs connues de l'application. */
   app.use((error, _req, res, next) => {

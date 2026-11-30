@@ -2,9 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
+import { signal } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Track } from '../../shared/models/track.model';
+import { AuthService } from '../../shared/services/auth.service';
 import { DiscoverPageComponent } from './discover-page';
 
 function track(overrides: Partial<Track>): Track {
@@ -42,6 +44,8 @@ describe('DiscoverPageComponent', () => {
         provideHttpClientTesting(),
         { provide: ActivatedRoute, useValue: { queryParamMap: queryParams } },
         { provide: Router, useValue: { navigate } },
+        // The logged-in user is "me": lets the badges tell my tracks apart.
+        { provide: AuthService, useValue: { userId: signal('me') } },
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
@@ -155,5 +159,24 @@ describe('DiscoverPageComponent', () => {
     fixture.componentInstance.clear();
 
     expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: {} }));
+  });
+
+  it('badges tell public, my private and shared-with-me tracks apart', () => {
+    const fixture = create();
+    httpMock.expectOne((r) => r.url === '/api/tracks/search').flush({
+      ...emptyPage,
+      total: 3,
+      items: [
+        track({ id: 'a', visibility: 'public' }),
+        track({ id: 'b', visibility: 'private', ownerId: 'me' }),
+        track({ id: 'c', visibility: 'private', ownerId: 'u-bob' }),
+      ],
+    });
+    fixture.detectChanges();
+
+    const badges = [...fixture.nativeElement.querySelectorAll('.result .badge')].map((b: Element) =>
+      b.textContent?.trim(),
+    );
+    expect(badges).toEqual(['🌍 Publique', '🔒 Privée (la vôtre)', '🤝 Partagée avec vous']);
   });
 });

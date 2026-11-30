@@ -13,8 +13,10 @@ export interface TrackMeta {
 export interface Track extends TrackMeta {
   id: string;
   ownerId: string;
-  /** Only present on lists that mix several users (recent, search). */
+  /** Only present on lists that mix several users (recent, search, shared). */
   owner?: { id: string; name: string };
+  /** Friends receiving this track; only sent to its owner (my library). */
+  sharedWith?: { id: string; name: string }[];
   title: string;
   originalName: string;
   mimeType: string;

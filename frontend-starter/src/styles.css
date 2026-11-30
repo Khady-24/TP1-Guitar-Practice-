@@ -41,9 +41,9 @@ header {
 header b::before { content: '🎸 '; }
 header small { opacity: 0.65; display: block; }
 
-nav { display: flex; align-items: center; gap: 0.4rem; }
+nav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.3rem; }
 nav a, nav button {
-  padding: 0.5rem 1.1rem;
+  padding: 0.5rem 0.9rem;
   border-radius: 999px;
   transition: background-color 0.15s ease, transform 0.15s ease;
 }

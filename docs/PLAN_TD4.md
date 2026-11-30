@@ -23,14 +23,14 @@ pistes, en partage d'autres avec ses amis et découvre celles de la communauté.
 | Bonus | Favoris | Si le temps le permet |
 
 **Règle d'accès unique** (`canAccess`) : une piste est lisible par son
-propriétaire, par tout le monde si elle est publique, et (étape 3) par les
+propriétaire, par tout le monde si elle est publique, et par les
 utilisateurs listés dans `sharedWith`. Seul le propriétaire peut la modifier,
 la partager ou la supprimer.
 
 ## Interface
 
-Navigation par onglets : **Découvrir** · **Ma bibliothèque** ·
-**Partagés avec moi** · **Amis** · **Activité** · **Profil**.
+Navigation par onglets : **Ma bibliothèque** · **Découvrir** · **Partagés** ·
+**Activité** · **Amis** · **Profil**.
 
 ## Choix techniques
 
@@ -52,5 +52,5 @@ Navigation par onglets : **Découvrir** · **Ma bibliothèque** ·
 | 0 | Robustesse : 404 JSON si le fichier audio manque, suppression possible d'une piste sans fichier, dossier d'uploads indépendant du dossier courant | ✅ |
 | 1 | Visibilité, métadonnées, `canAccess`, récemment ajoutés, recherche, page *Découvrir*, badge et bascule 🔒/🌍 | ✅ |
 | 2 | Amis : recherche d'utilisateurs, invitations, acceptation/refus, suppression, page *Amis* | ✅ |
-| 3 | Partage avec des amis + révocation, *Partagés avec moi*, *Activité*, téléchargement | à faire |
+| 3 | Partage avec des amis + révocation, *Partagés avec moi*, *Activité*, téléchargement | ✅ |
 | 4 | Finitions, bonus, `REPORT.md` avec résultats des tests | à faire |

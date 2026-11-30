@@ -1,0 +1,67 @@
+<section>
+  <div class="hero">
+    <p class="eyebrow">PARTAGÉS AVEC MOI</p>
+    <h1>Les pistes de mes amis</h1>
+    <p>Les backing tracks que vos amis ont choisi de partager avec vous, même quand elles sont privées.</p>
+  </div>
+
+  <article class="card">
+    <div class="row">
+      <h2>{{ total() }} piste(s) partagée(s)</h2>
+      <button type="button" (click)="load()">Actualiser</button>
+    </div>
+
+    @if (listError()) {
+      <p class="error">{{ listError() }}</p>
+    }
+    @if (loading()) {
+      <p>Chargement…</p>
+    }
+
+    <div class="list">
+      @for (track of tracks(); track track.id) {
+        <article class="item" [class.playing]="player.playingId() === track.id">
+          <div class="track-info">
+            <b>{{ track.title }}</b>
+            <small>de {{ track.owner?.name }} · {{ track.createdAt | date: 'dd/MM/yyyy' }}</small>
+            @if (track.style) {
+              <small>{{ track.style }}</small>
+            }
+            @if (track.tags.length) {
+              <span class="tags">
+                @for (tag of track.tags; track tag) {
+                  <span class="tag">#{{ tag }}</span>
+                }
+              </span>
+            }
+          </div>
+          <div class="actions">
+            <button type="button" class="icon" (click)="player.play(track)" [attr.aria-label]="'Lire ' + track.title">
+              {{ player.playingId() === track.id ? '🎵' : '▶' }}
+            </button>
+            <button type="button" class="icon" (click)="player.download(track)" [attr.aria-label]="'Télécharger ' + track.title" title="Télécharger">⬇</button>
+          </div>
+        </article>
+      } @empty {
+        @if (!loading()) {
+          <p class="empty">Aucun ami ne vous a encore partagé de piste.</p>
+        }
+      }
+    </div>
+
+    @if (pages() > 1) {
+      <div class="pager">
+        <button type="button" (click)="load(page() - 1)" [disabled]="page() === 1">Préc.</button>
+        <span>Page {{ page() }} / {{ pages() }}</span>
+        <button type="button" (click)="load(page() + 1)" [disabled]="page() === pages()">Suiv.</button>
+      </div>
+    }
+
+    @if (player.error()) {
+      <p class="error">{{ player.error() }}</p>
+    }
+    @if (player.url()) {
+      <audio [src]="player.url()" controls autoplay></audio>
+    }
+  </article>
+</section>

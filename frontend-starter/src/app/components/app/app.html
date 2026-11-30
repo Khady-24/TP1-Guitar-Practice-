@@ -7,6 +7,8 @@
     <a routerLink="/tracks" routerLinkActive="active">Ma bibliothèque</a>
     @if (auth.token()) {
       <a routerLink="/discover" routerLinkActive="active">Découvrir</a>
+      <a routerLink="/shared" routerLinkActive="active">Partagés</a>
+      <a routerLink="/activity" routerLinkActive="active">Activité</a>
       <a routerLink="/friends" routerLinkActive="active">Amis</a>
       <a routerLink="/profile" routerLinkActive="active">Profil</a>
       <button type="button" (click)="logout()">Déconnexion</button>

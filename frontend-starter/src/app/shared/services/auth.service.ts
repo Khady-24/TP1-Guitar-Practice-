@@ -1,8 +1,22 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { tap } from 'rxjs';
 import { AuthResponse } from '../models/auth-response.model';
 import { User } from '../models/user.model';
+
+/**
+ * Reads the user id (`sub`) from a JWT payload. Display only: the signature is
+ * not checked here, the API verifies the token on every request.
+ */
+export function readTokenSubject(token: string | null): string | null {
+  if (!token) return null;
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(payload)).sub ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Handles authentication and the current user's profile. */
 @Injectable({ providedIn: 'root' })
@@ -11,6 +25,8 @@ export class AuthService {
 
   readonly currentUser = signal<User | null>(null);
   readonly token = signal<string | null>(localStorage.getItem('gpc_token'));
+  /** Id of the logged-in user, available even before the profile is loaded. */
+  readonly userId = computed(() => readTokenSubject(this.token()));
 
   login(email: string, password: string) {
     return this.http

@@ -3,9 +3,11 @@ import mongoose from "mongoose";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { Track, toPublicTrack } from "../models/Track.js";
+import { Activity } from "../models/Activity.js";
 import { auth } from "../middleware/auth.js";
 import { upload, UPLOADS } from "../middleware/upload.js";
 import { accessFilter, canAccess } from "../utils/access.js";
+import { friendIdsOf } from "../utils/friends.js";
 import { escapeRegex, pickTrackFields } from "../utils/trackFields.js";
 import { styleCondition } from "../utils/styles.js";
 
@@ -21,16 +23,37 @@ function readPagination(query) {
 }
 
 /**
+ * Enregistre un événement du fil d'activité. Un échec est logué mais ne fait
+ * pas échouer l'action principale : une piste bien publiée ne doit pas
+ * renvoyer une erreur parce que son événement n'a pas pu être écrit.
+ */
+async function logActivity(event) {
+  try {
+    await Activity.create(event);
+    console.log(`[activity] Événement ${event.type} enregistré pour ${event.track}`);
+  } catch (error) {
+    console.error(`[activity] Événement ${event.type} non enregistré`, error);
+  }
+}
+
+/** Charge une piste de l'utilisateur avec le nom des amis qui la reçoivent. */
+function findOwnTrackWithShares(id, userId) {
+  return Track.findOne({ _id: id, ownerId: userId }).populate("sharedWith", "name");
+}
+
+/**
  * Renvoie une page de pistes correspondant au filtre, des plus récentes aux
  * plus anciennes. `withOwner` ajoute le nom du propriétaire, utile dès que la
- * liste contient les pistes d'autres utilisateurs.
+ * liste contient les pistes d'autres utilisateurs ; `withShares` ajoute la
+ * liste des amis destinataires (réservé aux pistes de l'utilisateur).
  */
-async function findPage(filter, { page, limit }, { withOwner = false } = {}) {
+async function findPage(filter, { page, limit }, { withOwner = false, withShares = false } = {}) {
   let query = Track.find(filter)
     .sort({ createdAt: -1 })
     .skip((page - 1) * limit)
     .limit(limit);
   if (withOwner) query = query.populate("ownerId", "name");
+  if (withShares) query = query.populate("sharedWith", "name");
 
   // La lecture des pistes et le comptage total sont parallélisés pour réduire la latence.
   // Promise.all attend que les deux opérations soient terminées avant de continuer et les résultats
@@ -42,7 +65,7 @@ async function findPage(filter, { page, limit }, { withOwner = false } = {}) {
 
   return {
     // toPublicTrack convertit _id en id et n'expose jamais storedName.
-    items: items.map(toPublicTrack),
+    items: items.map((track) => toPublicTrack(track, { withShares })),
     page,
     limit,
     total,
@@ -58,11 +81,24 @@ tracksRouter.get("/", async (req, res, next) => {
       `[tracks] Lecture page=${pagination.page}, limit=${pagination.limit}, user=${req.auth.sub}`,
     );
 
-    const result = await findPage({ ownerId: req.auth.sub }, pagination);
+    const result = await findPage({ ownerId: req.auth.sub }, pagination, { withShares: true });
     console.log(`[tracks] ${result.items.length} piste(s) envoyée(s) sur ${result.total}`);
     res.json(result);
   } catch (error) {
     console.error("[tracks] Erreur de pagination", error);
+    next(error);
+  }
+});
+
+/** Retourne une page des pistes que mes amis ont partagées avec moi. */
+tracksRouter.get("/shared-with-me", async (req, res, next) => {
+  try {
+    const pagination = readPagination(req.query);
+    const result = await findPage({ sharedWith: req.auth.sub }, pagination, { withOwner: true });
+    console.log(`[tracks] ${result.total} piste(s) partagée(s) avec ${req.auth.sub}`);
+    res.json(result);
+  } catch (error) {
+    console.error("[tracks] Erreur de lecture des pistes partagées", error);
     next(error);
   }
 });
@@ -86,7 +122,8 @@ tracksRouter.get("/recent", async (req, res, next) => {
 });
 
 /**
- * Recherche parmi les pistes accessibles (les miennes et les publiques).
+ * Recherche parmi les pistes accessibles (les miennes, les publiques et
+ * celles que mes amis partagent avec moi).
  * `q` cherche un fragment de texte dans le titre, le nom du fichier, le style,
  * les tags et la description ; `style` filtre par valeur exacte (sans tenir
  * compte de la casse), « Autre » regroupant tous les styles hors liste ; `tag` ne garde que les pistes portant exactement ce tag
@@ -156,7 +193,10 @@ tracksRouter.post("/", upload.single("audio"), async (req, res, next) => {
     });
 
     console.log(`[tracks] Upload enregistré : ${track.id} (${track.visibility})`);
-    res.status(201).json(track.toPublic());
+    if (track.visibility === "public") {
+      await logActivity({ actor: req.auth.sub, type: "published", track: track._id });
+    }
+    res.status(201).json(track.toPublic({ withShares: true }));
   } catch (error) {
     console.error("[tracks] Erreur après l'enregistrement du fichier", error);
 
@@ -190,25 +230,110 @@ tracksRouter.patch("/:id", async (req, res, next) => {
       return res.status(404).json({ message: "Piste inconnue" });
     }
 
-    const track = await Track.findOne({ _id: req.params.id, ownerId: req.auth.sub });
+    const track = await findOwnTrackWithShares(req.params.id, req.auth.sub);
     if (!track) {
       console.warn(`[tracks] Modification impossible : ${req.params.id}`);
       return res.status(404).json({ message: "Piste inconnue" });
     }
 
+    const wasPublic = track.visibility === "public";
     // set + save déclenche les validateurs du schéma (enum, nombre de tags…).
     track.set(pickTrackFields(req.body));
     await track.save();
 
     console.log(`[tracks] Piste modifiée : ${track.id} (${track.visibility})`);
-    res.json(track.toPublic());
+    if (!wasPublic && track.visibility === "public") {
+      await logActivity({ actor: req.auth.sub, type: "published", track: track._id });
+    }
+    res.json(track.toPublic({ withShares: true }));
   } catch (error) {
     console.error("[tracks] Erreur de modification", error);
     next(error);
   }
 });
 
-/** Envoie le contenu binaire d'une piste si l'utilisateur y a accès. */
+/**
+ * Définit la liste complète des amis avec qui une piste est partagée.
+ * Corps : { userIds: [...] }. Une liste vide stoppe tous les partages.
+ * Seuls des amis (relations acceptées) peuvent recevoir une piste.
+ */
+tracksRouter.put("/:id/shares", async (req, res, next) => {
+  try {
+    const me = req.auth.sub;
+    const track = mongoose.isValidObjectId(req.params.id)
+      ? await Track.findOne({ _id: req.params.id, ownerId: me })
+      : null;
+    if (!track) {
+      console.warn(`[tracks] Partage impossible : ${req.params.id}`);
+      return res.status(404).json({ message: "Piste inconnue" });
+    }
+
+    const rawIds = req.body?.userIds;
+    if (!Array.isArray(rawIds)) {
+      return res.status(400).json({ message: "userIds doit être une liste" });
+    }
+    const userIds = [...new Set(rawIds.map(String))];
+
+    const friendIds = new Set((await friendIdsOf(me)).map(String));
+    const notFriends = userIds.filter((id) => !friendIds.has(id));
+    if (notFriends.length > 0) {
+      console.warn(`[tracks] Partage refusé avec des non-amis : ${notFriends.join(", ")}`);
+      return res.status(400).json({ message: "Vous ne pouvez partager qu'avec vos amis" });
+    }
+
+    // Seuls les nouveaux destinataires génèrent un événement « partagé avec vous ».
+    const before = new Set(track.sharedWith.map(String));
+    const added = userIds.filter((id) => !before.has(id));
+
+    track.sharedWith = userIds;
+    await track.save();
+    if (added.length > 0) {
+      await logActivity({ actor: me, type: "shared", track: track._id, recipients: added });
+    }
+
+    await track.populate("sharedWith", "name");
+    console.log(`[tracks] Piste ${track.id} partagée avec ${userIds.length} ami(s)`);
+    res.json(track.toPublic({ withShares: true }));
+  } catch (error) {
+    console.error("[tracks] Erreur de partage", error);
+    next(error);
+  }
+});
+
+/** Stoppe le partage d'une piste avec un ami précis. */
+tracksRouter.delete("/:id/shares/:userId", async (req, res, next) => {
+  try {
+    const me = req.auth.sub;
+    const valid =
+      mongoose.isValidObjectId(req.params.id) && mongoose.isValidObjectId(req.params.userId);
+    // $pull retire l'ami du tableau ; la condition sur sharedWith garantit
+    // qu'il y figurait, sinon il n'y a rien à stopper (404).
+    const track = valid
+      ? await Track.findOneAndUpdate(
+          { _id: req.params.id, ownerId: me, sharedWith: req.params.userId },
+          { $pull: { sharedWith: req.params.userId } },
+          { new: true },
+        ).populate("sharedWith", "name")
+      : null;
+
+    if (!track) {
+      console.warn(`[tracks] Partage introuvable : ${req.params.id} → ${req.params.userId}`);
+      return res.status(404).json({ message: "Partage inconnu" });
+    }
+
+    console.log(`[tracks] Partage stoppé : ${track.id} → ${req.params.userId}`);
+    res.json(track.toPublic({ withShares: true }));
+  } catch (error) {
+    console.error("[tracks] Erreur d'arrêt de partage", error);
+    next(error);
+  }
+});
+
+/**
+ * Envoie le contenu binaire d'une piste si l'utilisateur y a accès.
+ * Avec ?download=1, l'en-tête Content-Disposition demande au navigateur
+ * d'enregistrer le fichier sous son nom d'origine au lieu de le lire.
+ */
 tracksRouter.get("/:id/audio", async (req, res, next) => {
   try {
     const track = mongoose.isValidObjectId(req.params.id)
@@ -223,6 +348,7 @@ tracksRouter.get("/:id/audio", async (req, res, next) => {
 
     const audioPath = path.join(UPLOADS, track.storedName);
     res.type(track.mimeType);
+    if (req.query.download === "1") res.attachment(track.originalName);
     // Ce callback permet de loguer le succès ou l'erreur du transfert.
     res.sendFile(audioPath, (error) => {
       if (error) {
@@ -264,6 +390,9 @@ tracksRouter.delete("/:id", async (req, res, next) => {
       console.warn(`[tracks] Suppression impossible : ${req.params.id}`);
       return res.status(404).json({ message: "Piste inconnue" });
     }
+
+    // Les événements d'activité de cette piste n'ont plus de sens.
+    await Activity.deleteMany({ track: track._id });
 
     const audioPath = path.join(UPLOADS, track.storedName);
     try {

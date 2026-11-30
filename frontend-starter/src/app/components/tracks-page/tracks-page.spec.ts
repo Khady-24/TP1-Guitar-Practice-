@@ -102,4 +102,67 @@ describe('TracksPageComponent (visibilité et métadonnées)', () => {
     expect(body.get('style')).toBe('Bossa nova');
     expect(body.has('otherStyle')).toBe(false);
   });
+
+  describe('partage avec des amis', () => {
+    const friendLists = {
+      friends: [
+        { id: 'f1', user: { id: 'u-bob', name: 'Bob' }, status: 'friend', createdAt: '', acceptedAt: '' },
+        { id: 'f2', user: { id: 'u-eve', name: 'Eve' }, status: 'friend', createdAt: '', acceptedAt: '' },
+      ],
+      received: [],
+      sent: [],
+    };
+    const sharedTrack: Track = { ...privateTrack, sharedWith: [{ id: 'u-bob', name: 'Bob' }] };
+
+    it('shows who receives a track', () => {
+      const fixture = createWithTracks([sharedTrack]);
+      const chips = fixture.nativeElement.querySelector('.shared-with').textContent;
+      expect(chips).toContain('Partagée avec');
+      expect(chips).toContain('Bob');
+    });
+
+    it('openShare() lists my friends and ticks those already receiving the track', () => {
+      const fixture = createWithTracks([sharedTrack]);
+      const component = fixture.componentInstance;
+
+      component.openShare(sharedTrack);
+      httpMock.expectOne('/api/friends').flush(friendLists);
+      fixture.detectChanges();
+
+      const boxes: HTMLInputElement[] = [...fixture.nativeElement.querySelectorAll('.friend-choices input')];
+      expect(boxes.map((box) => box.checked)).toEqual([true, false]);
+      expect(component.selectedFriendIds()).toEqual(['u-bob']);
+    });
+
+    it('saveShares() sends the ticked friends and updates the card', () => {
+      const fixture = createWithTracks([sharedTrack]);
+      const component = fixture.componentInstance;
+      component.openShare(sharedTrack);
+      httpMock.expectOne('/api/friends').flush(friendLists);
+
+      component.toggleFriend('u-bob');
+      component.toggleFriend('u-eve');
+      component.saveShares();
+
+      const req = httpMock.expectOne('/api/tracks/t1/shares');
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ userIds: ['u-eve'] });
+      req.flush({ ...privateTrack, sharedWith: [{ id: 'u-eve', name: 'Eve' }] });
+
+      expect(component.sharingTrack()).toBeNull();
+      expect(component.tracks()[0].sharedWith).toEqual([{ id: 'u-eve', name: 'Eve' }]);
+    });
+
+    it('stopShare() stops sharing with one friend from the card', () => {
+      const fixture = createWithTracks([sharedTrack]);
+      const component = fixture.componentInstance;
+
+      (fixture.nativeElement.querySelector('.share-chip button') as HTMLButtonElement).click();
+
+      const req = httpMock.expectOne('/api/tracks/t1/shares/u-bob');
+      expect(req.request.method).toBe('DELETE');
+      req.flush({ ...privateTrack, sharedWith: [] });
+      expect(component.tracks()[0].sharedWith).toEqual([]);
+    });
+  });
 });

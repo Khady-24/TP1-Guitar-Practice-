@@ -51,8 +51,31 @@ export class TrackService {
     return this.http.patch<Track>(`/api/tracks/${id}`, changes);
   }
 
+  /** Tracks my friends shared with me. */
+  sharedWithMe(page = 1, limit = 6) {
+    return this.http.get<Page<Track>>('/api/tracks/shared-with-me', { params: { page, limit } });
+  }
+
+  /** Replaces the list of friends receiving one of my tracks (empty list = stop all). */
+  setShares(id: string, userIds: string[]) {
+    return this.http.put<Track>(`/api/tracks/${id}/shares`, { userIds });
+  }
+
+  /** Stops sharing one of my tracks with one friend. */
+  unshare(id: string, userId: string) {
+    return this.http.delete<Track>(`/api/tracks/${id}/shares/${userId}`);
+  }
+
   audio(id: string) {
     return this.http.get(`/api/tracks/${id}/audio`, {
+      responseType: 'blob',
+    });
+  }
+
+  /** Same file as audio(), sent by the API as an attachment. */
+  download(id: string) {
+    return this.http.get(`/api/tracks/${id}/audio`, {
+      params: { download: 1 },
       responseType: 'blob',
     });
   }

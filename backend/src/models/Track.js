@@ -38,6 +38,13 @@ const schema = new mongoose.Schema(
       },
     },
     description: { type: String, trim: true, maxlength: 500, default: "" },
+
+    // Amis avec qui le propriétaire partage cette piste (même si elle est
+    // privée). Retirer quelqu'un de cette liste stoppe le partage.
+    sharedWith: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      default: [],
+    },
   },
   { timestamps: true },
 );
@@ -48,15 +55,26 @@ schema.index({ ownerId: 1, createdAt: -1 });
 schema.index({ visibility: 1, createdAt: -1 });
 // Cet index accélère le filtre par tag (clic sur un tag dans « Découvrir »).
 schema.index({ tags: 1 });
+// Cet index accélère la page « Partagés avec moi ».
+schema.index({ sharedWith: 1, createdAt: -1 });
+
+/** Vrai si la valeur est un utilisateur peuplé (objet avec un nom), pas un simple ObjectId. */
+function isPopulatedUser(value) {
+  return Boolean(value) && !(value instanceof mongoose.Types.ObjectId) && value.name !== undefined;
+}
 
 /**
  * Convertit une piste (document Mongoose ou objet issu de `.lean()`) en objet
  * sûr pour le frontend. Si `ownerId` a été peuplé avec `populate("ownerId",
  * "name")`, le nom du propriétaire est exposé dans `owner` (jamais son email).
+ *
+ * `withShares` ajoute la liste des amis avec qui la piste est partagée
+ * (`sharedWith` doit alors être peuplé avec leur nom). Seules les routes
+ * réservées au propriétaire l'activent : un ami qui reçoit une piste ne voit
+ * pas avec qui d'autre elle est partagée.
  */
-export function toPublicTrack(track) {
-  const populated =
-    track.ownerId && !(track.ownerId instanceof mongoose.Types.ObjectId);
+export function toPublicTrack(track, { withShares = false } = {}) {
+  const populated = isPopulatedUser(track.ownerId);
   const ownerId = populated ? track.ownerId._id : track.ownerId;
 
   return {
@@ -73,6 +91,11 @@ export function toPublicTrack(track) {
     style: track.style ?? "",
     tags: track.tags ? [...track.tags] : [],
     description: track.description ?? "",
+    sharedWith: withShares
+      ? (track.sharedWith ?? [])
+          .filter(isPopulatedUser)
+          .map((user) => ({ id: String(user._id), name: user.name }))
+      : undefined,
     createdAt: track.createdAt,
   };
 }
@@ -81,9 +104,9 @@ export function toPublicTrack(track) {
  * Convertit un document Mongoose en objet sûr pour le frontend.
  * L'identifiant MongoDB devient la propriété simple `id` attendue par Angular.
  */
-schema.methods.toPublic = function () {
+schema.methods.toPublic = function (options) {
   console.debug(`[track-model] Préparation de la piste publique ${this.id}`);
-  return toPublicTrack(this);
+  return toPublicTrack(this, options);
 };
 
 export const Track = mongoose.model("Track", schema);
