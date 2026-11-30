@@ -1,90 +1,153 @@
-# Guitar Practice Cloud — package étudiant
+# 🎸 Guitar Practice Cloud
 
-Ce dépôt contient uniquement les ressources nécessaires aux trois TP :
-`backend/` et `frontend-starter/`, ainsi que les sujets et documents utiles.
+**Le réseau social des backing tracks pour guitaristes.** Chaque musicien
+dépose ses pistes d'accompagnement, choisit lesquelles publier, en partage
+d'autres en privé avec ses amis, et découvre celles de la communauté.
 
-## Mini-projet (TP4 → TP6)
+Projet Angular + Node.js réalisé du TP1 au TP6 (le mini-projet couvre les TP4 à TP6).
 
-À partir du TP4, l'application est devenue un **mini réseau social de partage
-de backing tracks** : pistes publiques ou privées, style et tags, recherche,
-« Récemment ajoutés », amis (invitations), partage d'une piste privée avec
-certains amis (et arrêt du partage), page « Partagés avec moi », fil
-d'activité des amis et téléchargement.
+## 🎬 Vidéo de démonstration
 
-- [REPORT.md](REPORT.md) : rapport du mini-projet (travail effectué, choix techniques, fonctionnalités, résultats des tests) ;
-- [docs/PLAN_TD4.md](docs/PLAN_TD4.md) : plan et découpage en étapes ;
-- [API_CONTRACT.md](API_CONTRACT.md) : toutes les routes, y compris celles du mini-projet.
+**▶ Vidéo en cours de mise en ligne : le lien sera ajouté ici très prochainement.**
 
-## Prérequis
+## Aperçu
 
-- Node.js 22 ou plus récent ;
-- un compte MongoDB Atlas par binôme ;
-- Git et un navigateur récent.
-- Un IDE de qualité
-- Recommandé : un abonnement à un 
+| Ma bibliothèque | Partager avec des amis |
+|---|---|
+| ![Ma bibliothèque : upload, badges 🔒/🌍, tags et destinataires](docs/screenshots/01-bibliotheque.png) | ![Panneau de partage avec les amis à cocher](docs/screenshots/02-partage.png) |
 
-Consulter [ATLAS_SETUP.md](ATLAS_SETUP.md) pour créer la base de données.
+| Découvrir | Une « famille » de tag |
+|---|---|
+| ![Récemment ajoutés et recherche](docs/screenshots/03-decouvrir.png) | ![Toutes les pistes portant un tag](docs/screenshots/04-famille-tag.png) |
 
-## Démarrer le backend
+| Amis | Partagés avec moi | Activité des amis |
+|---|---|---|
+| ![Recherche de musiciens et invitations](docs/screenshots/05-amis.png) | ![Pistes partagées par mes amis](docs/screenshots/06-partages.png) | ![Fil d'activité](docs/screenshots/07-activite.png) |
+
+## Fonctionnalités
+
+- **Bibliothèque personnelle** : upload (MP3, WAV, OGG, M4A, 25 Mo max) avec
+  barre de progression, lecture, téléchargement, suppression.
+- **Public ou privé** : chaque piste est privée par défaut ; un clic sur le
+  badge 🔒/🌍 la publie ou la repasse en privé.
+- **Style et tags** : un style (liste + « Autre… » en texte libre) et des tags
+  libres qui regroupent les pistes en « familles ».
+- **Découvrir** : les pistes publiques « Récemment ajoutées » et un moteur de
+  recherche par texte, par style et par tag.
+- **Amis** : recherche de musiciens, invitations (envoyer, accepter, refuser,
+  annuler), retrait d'un ami.
+- **Partage privé** : partager une piste privée avec certains amis seulement,
+  et **stopper le partage** à tout moment.
+- **Partagés avec moi** : les pistes que mes amis m'ont partagées.
+- **Activité** : le fil de ce que mes amis publient ou partagent avec moi.
+
+## ✨ Points originaux
+
+- **Une seule règle d'accès pour toute l'application.** `canAccess` (pour une
+  piste) et `accessFilter` (le même critère en requête MongoDB) décident qui
+  peut écouter quoi : le propriétaire, tout le monde si la piste est publique,
+  les amis à qui elle est partagée. Des tests vérifient que les deux formes
+  restent d'accord. Une piste inaccessible répond **404 et non 403**, pour ne
+  pas révéler qu'une piste privée existe.
+- **Tags « familles » cliquables.** Un clic sur `#échauffement` affiche toute
+  la famille ; le filtre est dans l'URL (`/discover?tag=échauffement`), donc
+  le lien se partage et le bouton retour fonctionne.
+- **Style « Autre » intelligent.** On choisit un style dans la liste ou on
+  précise le sien (« Bossa nova ») ; en recherche, « Autres styles » regroupe
+  tous les styles hors liste.
+- **Un partage qui se stoppe vraiment.** Retirer un ami (✕) lui coupe l'accès
+  immédiatement : audio, page « Partagés » et fil d'activité. Retirer un ami
+  de sa liste stoppe tous les partages entre vous, dans les deux sens.
+- **Un fil d'activité honnête.** Il ne montre que ce que l'on peut réellement
+  écouter : une piste repassée en privé ou un partage stoppé disparaît du fil.
+- **Invitation croisée.** Si Alice invite Bob alors que Bob l'avait déjà
+  invitée, ils deviennent amis directement, sans doublon.
+- **Respect de la vie privée.** L'email des autres utilisateurs n'est jamais
+  renvoyé par l'API (on peut chercher un email exact, pas parcourir les
+  adresses) ; un ami qui reçoit une piste ne voit pas avec qui d'autre elle
+  est partagée.
+- **127 tests automatisés**, dont des tests d'intégration sur un **vrai
+  MongoDB lancé en mémoire** : la base Atlas n'est jamais touchée.
+
+![Résultats des tests](docs/screenshots/08-tests.png)
+
+## Technologies
+
+| Frontend | Backend |
+|---|---|
+| Angular 22 (composants standalone, Signals, Reactive Forms, contrôle de flux `@if`/`@for`) | Node.js, Express 5 |
+| Angular Material (snackbar) | MongoDB Atlas + Mongoose 9 |
+| Vitest | JWT (authentification), bcrypt (mots de passe), Multer (uploads) |
+| | `node:test` + `mongodb-memory-server` |
+
+```text
+backend/src/
+├── routes/        auth, users, tracks, friends, activity
+├── models/        User, Track, Friendship, Activity
+├── middleware/    auth (JWT), upload (Multer)
+└── utils/         règle d'accès, amis, normalisation des champs, styles
+
+frontend-starter/src/app/
+├── components/    bibliothèque, découvrir, partagés, activité, amis, profil, connexion
+└── shared/        services HTTP, modèles, guard, intercepteur, lecteur audio
+```
+
+## Installation et lancement
+
+Prérequis : Node.js 22 ou plus récent, un compte MongoDB Atlas
+([ATLAS_SETUP.md](ATLAS_SETUP.md)).
+
+**Backend** (terminal 1) :
 
 ```bash
 cd backend
-cp .env.example .env
-```
-
-Renseigner dans `.env` l’URI MongoDB Atlas et le secret JWT. Ne jamais publier
-ce fichier ni copier un secret dans le code Angular.
-
-```bash
+cp .env.example .env    # puis renseigner MONGODB_URI et JWT_SECRET
 npm install
-npm start
+npm start               # http://localhost:3000/api/health
 ```
 
-Le backend écoute normalement sur `http://localhost:3000`.
-
-## Démarrer le frontend
-
-Dans un autre terminal :
+**Frontend** (terminal 2) :
 
 ```bash
 cd frontend-starter
 npm install
-npm start
+npm start               # http://localhost:4200
 ```
 
-Ouvrir `http://localhost:4200`. Le compte de démonstration est
-`demo@example.com` / `Demo1234!`.
+Compte de démonstration : `demo@example.com` / `Demo1234!`. Pour essayer les
+amis et le partage, créer un second compte dans une fenêtre de navigation privée.
 
-Après toute modification du **backend**, l'arrêter (Ctrl+C) et relancer
-`npm start` : Node ne recharge pas le code. Le frontend, lui, se recharge seul.
+Après une modification du **backend**, l'arrêter (Ctrl+C) puis relancer
+`npm start` : Node ne recharge pas le code (le frontend, lui, se recharge seul).
 
-## Lancer les tests
+## Tests
 
 ```bash
-cd backend && npm test            # API : unitaires + intégration
-cd frontend-starter && npm test   # Angular : Vitest
+cd backend && npm test            # 65 tests : unitaires + intégration
+cd frontend-starter && npm test   # 62 tests : services et composants
 ```
 
-Les tests backend lancent un MongoDB **en mémoire** (`mongodb-memory-server`) :
-ils n'utilisent jamais la base Atlas et n'ont pas besoin du fichier `.env`.
-Le premier lancement télécharge le binaire MongoDB, ce qui peut prendre un moment. La
-version 7.0 est épinglée dans `backend/package.json`, car MongoDB 8.2 exige
-macOS 14 ou plus récent.
+Les tests backend démarrent un MongoDB en mémoire (`mongodb-memory-server`) et
+un dossier d'uploads temporaire : ils n'ont pas besoin du fichier `.env`. Le
+premier lancement télécharge le binaire MongoDB. La version 7.0 est épinglée
+dans `backend/package.json` (MongoDB 8.2 exige macOS 14 ou plus récent).
 
-## Documents de travail
+## Documentation
 
-- [SUJET_ETUDIANT_TP1.md](SUJET_ETUDIANT_TP1.md), [SUJET_ETUDIANT_TP2.md](SUJET_ETUDIANT_TP2.md) et [SUJET_ETUDIANT_TP3.md](SUJET_ETUDIANT_TP3.md) : missions des trois séances ;
-- [API_CONTRACT.md](API_CONTRACT.md) : endpoints, authentification et formats échangés ;
-- [RAPPORT_IA_MODELE.md](RAPPORT_IA_MODELE.md) : modèle de compte rendu.
-- [CONSEILS_POUR_UTIISER_ASSISTANT_AI.md](CONSEILS_POUR_UTIISER_ASSISTANT_AI.md) : utiliser correctement un assistant IA, quel que soit l’outil choisi.
+- [REPORT.md](REPORT.md) : rapport du mini-projet (travail effectué, choix
+  techniques, fonctionnalités, résultats détaillés des tests, difficultés) ;
+- [API_CONTRACT.md](API_CONTRACT.md) : toutes les routes de l'API, avec
+  paramètres, réponses et erreurs ;
+- [docs/PLAN_TD4.md](docs/PLAN_TD4.md) : plan et découpage du mini-projet ;
+- [SUJET_ETUDIANT_TP1.md](SUJET_ETUDIANT_TP1.md),
+  [SUJET_ETUDIANT_TP2.md](SUJET_ETUDIANT_TP2.md),
+  [SUJET_ETUDIANT_TP3.md](SUJET_ETUDIANT_TP3.md) : sujets des TP1 à TP3.
 
-Le backend contient également ses propres consignes pour les assistants :
-[`backend/AGENTS.md`](backend/AGENTS.md), [`backend/CLAUDE.md`](backend/CLAUDE.md),
-[`backend/GEMINI.md`](backend/GEMINI.md) et
-[`backend/best-practices.md`](backend/best-practices.md). Elles couvrent
-Node.js, Express, Mongoose, MongoDB, l’authentification, Multer, les uploads,
-les logs et les tests.
+| Tag Git | Contenu |
+|---|---|
+| `TD1` → `TD3` | Prototype : authentification, upload, liste paginée, lecture, suppression, tests |
+| `TD4` | Public/privé, style et tags, recherche, « Récemment ajoutés » |
+| `TD5` | Amis et invitations |
+| `TD6` | Partage entre amis, activité, téléchargement, rapport |
 
-Les fichiers audio présents dans `frontend-starter/fichiers-audio-de-test/` sont
-des fixtures fournies pour les essais. Aucun fichier uploadé, dossier de
-dépendances (`node_modules`), fichier `.env` ou identifiant local n’est inclus.
+Aucun fichier uploadé, fichier `.env` ni dossier `node_modules` n'est versionné.
