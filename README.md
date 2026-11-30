@@ -1,4 +1,4 @@
-# 🎸 Guitar Practice Cloud
+#  Guitar Practice Cloud
 
 **Le réseau social des backing tracks pour guitaristes.** Chaque musicien
 dépose ses pistes d'accompagnement, choisit lesquelles publier, en partage
@@ -6,7 +6,7 @@ d'autres en privé avec ses amis, et découvre celles de la communauté.
 
 Projet Angular + Node.js réalisé du TP1 au TP6 (le mini-projet couvre les TP4 à TP6).
 
-## 🎬 Vidéo de démonstration
+##  Vidéo de démonstration
 
 **▶ Vidéo en cours de mise en ligne : le lien sera ajouté ici très prochainement.**
 
@@ -41,7 +41,7 @@ Projet Angular + Node.js réalisé du TP1 au TP6 (le mini-projet couvre les TP4 
 - **Partagés avec moi** : les pistes que mes amis m'ont partagées.
 - **Activité** : le fil de ce que mes amis publient ou partagent avec moi.
 
-## ✨ Points originaux
+## Points originaux
 
 - **Une seule règle d'accès pour toute l'application.** `canAccess` (pour une
   piste) et `accessFilter` (le même critère en requête MongoDB) décident qui
