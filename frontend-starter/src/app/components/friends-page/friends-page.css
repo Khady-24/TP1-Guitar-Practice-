@@ -1,0 +1,43 @@
+:host { display: block; }
+
+.search { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; margin: 0.8rem 0; }
+.search input { min-width: 0; }
+
+h2 + .people, .row + .people { margin-top: 0.5rem; }
+.card h2:not(:first-child) { margin-top: 1.6rem; }
+
+.people { list-style: none; margin: 0; padding: 0; }
+.people li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.5rem;
+  background: var(--navy-100);
+  border: 1.5px solid #e4e9f7;
+  border-radius: 14px;
+}
+
+.avatar {
+  flex-shrink: 0;
+  width: 2.3rem;
+  height: 2.3rem;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: var(--navy-950);
+  background: var(--amber);
+  border-radius: 50%;
+}
+
+.who { display: flex; flex-direction: column; min-width: 0; }
+.who small { color: var(--muted); }
+
+.actions { margin-left: auto; display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
+.actions button { padding: 0.45rem 0.9rem; font-size: 0.85rem; }
+
+button.link { background: transparent; border-color: transparent; color: var(--muted); }
+button.danger { color: var(--error-ink); border-color: #f3d6d6; }
+button.danger:hover:not(:disabled) { background: var(--error-bg); }
+
+.empty { color: var(--muted); }

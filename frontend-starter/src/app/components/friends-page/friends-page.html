@@ -1,0 +1,128 @@
+<section>
+  <div class="hero">
+    <p class="eyebrow">AMIS</p>
+    <h1>Mon cercle de musiciens</h1>
+    <p>Invitez d'autres musiciens pour partager vos backing tracks privées et suivre leur activité.</p>
+  </div>
+
+  <div class="grid">
+    <article class="card">
+      <h2>Trouver des musiciens</h2>
+      <form class="search" (submit)="$event.preventDefault(); search()">
+        <input
+          [formControl]="query"
+          type="search"
+          placeholder="Nom ou email exact"
+          aria-label="Nom ou email exact"
+        />
+        <button type="submit">Rechercher</button>
+      </form>
+      @if (searchError()) {
+        <p class="error">{{ searchError() }}</p>
+      }
+
+      @if (results(); as users) {
+        <ul class="people">
+          @for (user of users; track user.id) {
+            <li>
+              <span class="avatar" aria-hidden="true">{{ user.name.charAt(0).toUpperCase() }}</span>
+              <b>{{ user.name }}</b>
+              <span class="actions">
+                @switch (user.status) {
+                  @case ('none') {
+                    <button type="button" (click)="invite(user)" [disabled]="busyId() === user.id">Inviter</button>
+                  }
+                  @case ('sent') {
+                    <span class="badge">Invitation envoyée</span>
+                    <button type="button" class="link" (click)="cancel(user.requestId!, user.name)" [disabled]="busyId() === user.requestId">Annuler</button>
+                  }
+                  @case ('received') {
+                    <button type="button" (click)="accept(user.requestId!, user.name)" [disabled]="busyId() === user.requestId">Accepter</button>
+                    <button type="button" class="link" (click)="decline(user.requestId!, user.name)" [disabled]="busyId() === user.requestId">Refuser</button>
+                  }
+                  @case ('friend') {
+                    <span class="badge public">✓ Ami</span>
+                  }
+                }
+              </span>
+            </li>
+          } @empty {
+            <p>Aucun musicien trouvé.</p>
+          }
+        </ul>
+      }
+    </article>
+
+    <article class="card">
+      <div class="row">
+        <h2>Invitations reçues ({{ lists().received.length }})</h2>
+        <button type="button" (click)="load()">Actualiser</button>
+      </div>
+      @if (listError()) {
+        <p class="error">{{ listError() }}</p>
+      }
+      @if (loading()) {
+        <p>Chargement…</p>
+      }
+      <ul class="people">
+        @for (request of lists().received; track request.id) {
+          <li>
+            <span class="avatar" aria-hidden="true">{{ request.user.name.charAt(0).toUpperCase() }}</span>
+            <span class="who">
+              <b>{{ request.user.name }}</b>
+              <small>vous a invité le {{ request.createdAt | date: 'dd/MM/yyyy' }}</small>
+            </span>
+            <span class="actions">
+              <button type="button" (click)="accept(request.id, request.user.name)" [disabled]="busyId() === request.id">Accepter</button>
+              <button type="button" class="link" (click)="decline(request.id, request.user.name)" [disabled]="busyId() === request.id">Refuser</button>
+            </span>
+          </li>
+        } @empty {
+          <p class="empty">Aucune invitation en attente.</p>
+        }
+      </ul>
+
+      <h2>Mes amis ({{ lists().friends.length }})</h2>
+      <ul class="people">
+        @for (friend of lists().friends; track friend.id) {
+          <li>
+            <span class="avatar" aria-hidden="true">{{ friend.user.name.charAt(0).toUpperCase() }}</span>
+            <span class="who">
+              <b>{{ friend.user.name }}</b>
+              <small>ami depuis le {{ friend.acceptedAt | date: 'dd/MM/yyyy' }}</small>
+            </span>
+            <span class="actions">
+              <button
+                type="button"
+                class="danger"
+                (click)="remove(friend.user.id, friend.user.name)"
+                [disabled]="busyId() === friend.user.id"
+                [attr.aria-label]="'Retirer ' + friend.user.name"
+              >Retirer</button>
+            </span>
+          </li>
+        } @empty {
+          <p class="empty">Pas encore d'amis : cherchez des musiciens à gauche.</p>
+        }
+      </ul>
+
+      @if (lists().sent.length) {
+        <h2>Invitations envoyées ({{ lists().sent.length }})</h2>
+        <ul class="people">
+          @for (request of lists().sent; track request.id) {
+            <li>
+              <span class="avatar" aria-hidden="true">{{ request.user.name.charAt(0).toUpperCase() }}</span>
+              <span class="who">
+                <b>{{ request.user.name }}</b>
+                <small>en attente depuis le {{ request.createdAt | date: 'dd/MM/yyyy' }}</small>
+              </span>
+              <span class="actions">
+                <button type="button" class="link" (click)="cancel(request.id, request.user.name)" [disabled]="busyId() === request.id">Annuler</button>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </article>
+  </div>
+</section>

@@ -35,7 +35,7 @@ Navigation par onglets : **Découvrir** · **Ma bibliothèque** ·
 ## Choix techniques
 
 - Backend découpé en modules : `middleware/` (auth, upload), `routes/`
-  (auth, users, tracks, puis friends), `utils/` (règles d'accès, normalisation).
+  (auth, users, tracks, friends), `utils/` (règles d'accès, normalisation).
 - Le dossier des uploads est calculé depuis l'emplacement du backend (et non
   depuis le dossier courant) et peut être surchargé par `UPLOADS_DIR`.
 - Recherche par expression régulière échappée et insensible à la casse
@@ -51,6 +51,6 @@ Navigation par onglets : **Découvrir** · **Ma bibliothèque** ·
 |---|---|---|
 | 0 | Robustesse : 404 JSON si le fichier audio manque, suppression possible d'une piste sans fichier, dossier d'uploads indépendant du dossier courant | ✅ |
 | 1 | Visibilité, métadonnées, `canAccess`, récemment ajoutés, recherche, page *Découvrir*, badge et bascule 🔒/🌍 | ✅ |
-| 2 | Amis : recherche d'utilisateurs, invitations, acceptation/refus, suppression, page *Amis* | à faire |
+| 2 | Amis : recherche d'utilisateurs, invitations, acceptation/refus, suppression, page *Amis* | ✅ |
 | 3 | Partage avec des amis + révocation, *Partagés avec moi*, *Activité*, téléchargement | à faire |
 | 4 | Finitions, bonus, `REPORT.md` avec résultats des tests | à faire |

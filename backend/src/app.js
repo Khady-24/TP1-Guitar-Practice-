@@ -5,11 +5,12 @@ import { UNSUPPORTED_FORMAT } from "./middleware/upload.js";
 import { authRouter } from "./routes/auth.js";
 import { usersRouter } from "./routes/users.js";
 import { tracksRouter } from "./routes/tracks.js";
+import { friendsRouter } from "./routes/friends.js";
 
 /*
  * Organisation du backend :
  * - middleware/ : authentification JWT (auth.js) et réception des fichiers (upload.js) ;
- * - routes/     : un routeur Express par ressource (auth, users, tracks) ;
+ * - routes/     : un routeur Express par ressource (auth, users, tracks, friends) ;
  * - utils/      : fonctions pures testables (règle d'accès, normalisation des champs) ;
  * - models/     : schémas Mongoose.
  */
@@ -54,6 +55,7 @@ export function createApp() {
   app.use("/api/auth", authRouter);
   app.use("/api/users", usersRouter);
   app.use("/api/tracks", tracksRouter);
+  app.use("/api/friends", friendsRouter);
 
   /** Gestionnaire central des erreurs connues de l'application. */
   app.use((error, _req, res, next) => {
@@ -67,6 +69,11 @@ export function createApp() {
     }
     if (error?.name === "ValidationError") {
       return res.status(400).json({ message: error.message });
+    }
+    // 11000 : violation d'un index unique (ex. deux invitations envoyées au
+    // même instant entre les deux mêmes personnes).
+    if (error?.code === 11000) {
+      return res.status(409).json({ message: "Cette ressource existe déjà" });
     }
     if (error?.name === "CastError") {
       return res.status(404).json({ message: "Ressource inconnue" });

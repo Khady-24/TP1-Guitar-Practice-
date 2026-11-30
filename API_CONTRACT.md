@@ -1,4 +1,4 @@
-# Contrat HTTP - TP1 → TP4
+# Contrat HTTP - TP1 → TP5
 
 Base : `/api`. Sauf inscription et connexion, envoyer `Authorization: Bearer <token>`.
 
@@ -18,10 +18,16 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | PATCH | `/tracks/:id` | JSON partiel + JWT | `200 Track` (TP4) |
 | GET | `/tracks/:id/audio` | JWT | flux audio |
 | DELETE | `/tracks/:id` | JWT | `204` (bonus) |
+| GET | `/users/search?q=` | JWT | `200 UserSearchResult[]` (TP5) |
+| GET | `/friends` | JWT | `200 FriendLists` (TP5) |
+| POST | `/friends/requests` | `{userId}` + JWT | `201 Friendship` ou `200` si invitation croisée (TP5) |
+| POST | `/friends/requests/:id/accept` | JWT | `200 Friendship` (TP5) |
+| DELETE | `/friends/requests/:id` | JWT | `204` refus ou annulation (TP5) |
+| DELETE | `/friends/:userId` | JWT | `204` retrait d'un ami (TP5) |
 
 `Page<Track>` contient `items`, `page`, `limit` (1 à 20), `total` et `pages`. Formats acceptés : MP3, WAV, OGG et M4A, 25 Mo maximum.
 
-Erreurs courantes : `400` validation, `401` authentification, `404` ressource, `409` email déjà utilisé.
+Erreurs courantes : `400` validation, `401` authentification, `404` ressource, `409` email déjà utilisé ou relation déjà existante.
 
 ## Objet `Track`
 
@@ -105,3 +111,61 @@ Une piste est **lisible** (audio, recherche) par son propriétaire, et par tout 
 - Auth : JWT, propriétaire uniquement.
 - `204` : métadonnée et fichier supprimés. Si le fichier avait déjà disparu du disque, la métadonnée est quand même supprimée et la réponse reste `204`.
 - Erreurs : `401` ; `404` ; `500` si le fichier existe mais n'a pas pu être supprimé.
+
+## Amis (TP5)
+
+Une amitié est **un seul document partagé** par les deux utilisateurs, qui passe de `pending` (invitation) à `accepted` (amis). Refuser, annuler ou retirer un ami supprime ce document : on peut donc réinviter plus tard. L'email d'un autre utilisateur n'est jamais renvoyé.
+
+### Objets
+
+`Friendship` (vu depuis l'utilisateur connecté) :
+
+```json
+{
+  "id": "6aee1f0c9b7134b6ec8e0f001",
+  "user": { "id": "6ab00a0fb3c48d90f3c625ee", "name": "Alice" },
+  "status": "received",
+  "createdAt": "2026-11-30T21:00:00.000Z",
+  "acceptedAt": null
+}
+```
+
+`status` vaut `friend` (amis), `sent` (j'ai invité), `received` (on m'a invité) ou `none` (aucune relation, uniquement dans la recherche).
+
+`FriendLists` : `{ "friends": Friendship[], "received": Friendship[], "sent": Friendship[] }`, du plus récent au plus ancien.
+
+`UserSearchResult` : `{ "id", "name", "status", "requestId" }` où `requestId` est l'identifiant de la relation existante (pour accepter, refuser ou annuler depuis le résultat), sinon `null`.
+
+### `GET /users/search?q=`
+
+- Auth : JWT.
+- `q` (2 à 100 caractères) : fragment du nom (insensible à la casse) **ou email exact**. Un fragment d'email ne renvoie rien : on ne peut pas parcourir les adresses.
+- `200` : 10 utilisateurs maximum, triés par nom, sans l'utilisateur connecté.
+- Erreurs : `400` moins de 2 caractères ; `401`.
+
+### `GET /friends`
+
+- Auth : JWT. `200` : `FriendLists`. Erreur : `401`.
+
+### `POST /friends/requests`
+
+- Auth : JWT. Corps : `{ "userId": "..." }`.
+- `201` : invitation créée (`status: "sent"`).
+- `200` : cette personne m'avait déjà invité ; son invitation est acceptée (`status: "friend"`).
+- Erreurs : `400` s'inviter soi-même ; `401` ; `404` utilisateur inconnu ou identifiant mal formé ; `409` « Invitation déjà envoyée » ou « Vous êtes déjà amis ».
+
+### `POST /friends/requests/:id/accept`
+
+- Auth : JWT, **destinataire** de l'invitation uniquement.
+- `200` : `Friendship` avec `status: "friend"` et `acceptedAt`.
+- Erreurs : `401` ; `404` invitation inconnue, déjà acceptée, ou je n'en suis pas le destinataire.
+
+### `DELETE /friends/requests/:id`
+
+- Auth : JWT, destinataire (refus) ou expéditeur (annulation) d'une invitation **en attente**.
+- `204`. Erreurs : `401` ; `404` (y compris pour une amitié déjà acceptée : utiliser `DELETE /friends/:userId`).
+
+### `DELETE /friends/:userId`
+
+- Auth : JWT. Retire l'amitié acceptée avec `userId`, pour les deux personnes.
+- `204`. Erreurs : `401` ; `404` si nous ne sommes pas amis (une invitation en attente n'est pas supprimée par cette route).

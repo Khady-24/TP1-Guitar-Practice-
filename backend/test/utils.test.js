@@ -9,6 +9,8 @@ import {
 } from "../src/utils/trackFields.js";
 import { Track, toPublicTrack } from "../src/models/Track.js";
 import { styleCondition } from "../src/utils/styles.js";
+import { pairKey } from "../src/models/Friendship.js";
+import { otherUserOf, statusFor } from "../src/utils/friends.js";
 
 // Ces tests unitaires ne nécessitent pas MongoDB : ils vérifient des
 // fonctions pures et la validation des schémas en mémoire.
@@ -138,4 +140,23 @@ test("styleCondition : « Autre » regroupe les styles renseignés hors liste", 
   assert.deepEqual(style.$nin, [null, ""]);
   assert.equal(style.$not.test("Rock"), true);
   assert.equal(style.$not.test("Bossa nova"), false);
+});
+
+test("pairKey est identique dans les deux sens", () => {
+  assert.equal(pairKey(alice, bob), pairKey(bob, alice));
+  assert.notEqual(pairKey(alice, bob), pairKey(alice, new mongoose.Types.ObjectId()));
+});
+
+test("statusFor : statut d'une relation vu par chacun des deux utilisateurs", () => {
+  const pending = { requester: alice, recipient: bob, status: "pending" };
+  assert.equal(statusFor(pending, String(alice)), "sent");
+  assert.equal(statusFor(pending, String(bob)), "received");
+  assert.equal(statusFor({ ...pending, status: "accepted" }, String(bob)), "friend");
+  assert.equal(statusFor(undefined, String(alice)), "none");
+});
+
+test("otherUserOf renvoie l'autre personne de la relation", () => {
+  const link = { requester: alice, recipient: bob };
+  assert.equal(otherUserOf(link, String(alice)), bob);
+  assert.equal(otherUserOf(link, String(bob)), alice);
 });
