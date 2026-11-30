@@ -3,6 +3,18 @@
 Ce dépôt contient uniquement les ressources nécessaires aux trois TP :
 `backend/` et `frontend-starter/`, ainsi que les sujets et documents utiles.
 
+## Mini-projet (TP4 → TP6)
+
+À partir du TP4, l'application est devenue un **mini réseau social de partage
+de backing tracks** : pistes publiques ou privées, style et tags, recherche,
+« Récemment ajoutés », amis (invitations), partage d'une piste privée avec
+certains amis (et arrêt du partage), page « Partagés avec moi », fil
+d'activité des amis et téléchargement.
+
+- [REPORT.md](REPORT.md) : rapport du mini-projet (travail effectué, choix techniques, fonctionnalités, résultats des tests) ;
+- [docs/PLAN_TD4.md](docs/PLAN_TD4.md) : plan et découpage en étapes ;
+- [API_CONTRACT.md](API_CONTRACT.md) : toutes les routes, y compris celles du mini-projet.
+
 ## Prérequis
 
 - Node.js 22 ou plus récent ;
@@ -42,6 +54,22 @@ npm start
 
 Ouvrir `http://localhost:4200`. Le compte de démonstration est
 `demo@example.com` / `Demo1234!`.
+
+Après toute modification du **backend**, l'arrêter (Ctrl+C) et relancer
+`npm start` : Node ne recharge pas le code. Le frontend, lui, se recharge seul.
+
+## Lancer les tests
+
+```bash
+cd backend && npm test            # API : unitaires + intégration
+cd frontend-starter && npm test   # Angular : Vitest
+```
+
+Les tests backend lancent un MongoDB **en mémoire** (`mongodb-memory-server`) :
+ils n'utilisent jamais la base Atlas et n'ont pas besoin du fichier `.env`.
+Le premier lancement télécharge le binaire MongoDB, ce qui peut prendre un moment. La
+version 7.0 est épinglée dans `backend/package.json`, car MongoDB 8.2 exige
+macOS 14 ou plus récent.
 
 ## Documents de travail
 

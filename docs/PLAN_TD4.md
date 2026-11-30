@@ -53,4 +53,4 @@ Navigation par onglets : **Ma bibliothèque** · **Découvrir** · **Partagés**
 | 1 | Visibilité, métadonnées, `canAccess`, récemment ajoutés, recherche, page *Découvrir*, badge et bascule 🔒/🌍 | ✅ |
 | 2 | Amis : recherche d'utilisateurs, invitations, acceptation/refus, suppression, page *Amis* | ✅ |
 | 3 | Partage avec des amis + révocation, *Partagés avec moi*, *Activité*, téléchargement | ✅ |
-| 4 | Finitions, bonus, `REPORT.md` avec résultats des tests | à faire |
+| 4 | Finitions (`.env.example`, README), `REPORT.md` avec résultats des tests. Bonus favoris non réalisé | ✅ |
