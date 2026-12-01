@@ -8,7 +8,13 @@ Projet Angular + Node.js réalisé du TP1 au TP6 (le mini-projet couvre les TP4 
 
 ##  Vidéo de démonstration
 
-**▶ Vidéo en cours de mise en ligne : le lien sera ajouté ici très prochainement.**
+**▶ [Voir la démonstration sur YouTube](https://youtu.be/u42eMmn4eL4)** (3 min 52)
+
+[![Vidéo de démonstration de Guitar Practice Cloud](https://img.youtube.com/vi/u42eMmn4eL4/hqdefault.jpg)](https://youtu.be/u42eMmn4eL4)
+
+Deux comptes, Alice et Bruno : upload avec style et tags, publication, famille
+de tag, recherche, invitation d'ami, partage d'une piste privée, écoute et
+téléchargement chez l'ami, fil d'activité, puis arrêt du partage.
 
 ## Aperçu
 
@@ -68,8 +74,6 @@ Projet Angular + Node.js réalisé du TP1 au TP6 (le mini-projet couvre les TP4 
   est partagée.
 - **127 tests automatisés**, dont des tests d'intégration sur un **vrai
   MongoDB lancé en mémoire** : la base Atlas n'est jamais touchée.
-
-![Résultats des tests](docs/screenshots/08-tests.png)
 
 ## Technologies
 
